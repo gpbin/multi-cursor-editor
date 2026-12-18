@@ -109,23 +109,35 @@
     width: 100%; height: 100%;
     overflow: auto;
     font: inherit;
-    white-space: pre;
-    line-height: 1.5;
-    padding: 4px;
     user-select: none;
+    display: flex;
+    padding: 0;
   }
 
-  .line { position: relative; display: flex; align-items: start; }
-  .line-content { white-space: pre; flex: 1; }
-  .ln {
+  /* Line number panel (separate from text) */
+  #line-numbers {
     flex: 0 0 auto;
     width: 30px;
+    padding: 4px 10px 4px 4px;
     text-align: right;
-    padding-right: 6px;
     color: var(--text-muted);
     user-select: none;
-    font-size: inherit;
+    font: inherit;
+    line-height: 1.5;
+    overflow: visible;
   }
+
+  /* Text lines panel */
+  #lines {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 4px 4px 0;
+    white-space: pre;
+    line-height: 1.5;
+    overflow: visible;
+  }
+
+  .line { position: relative; }
 
   /* Selection highlight */
   .sel {
@@ -150,7 +162,7 @@
   /* Placeholder when empty */
   #ph {
     position: absolute;
-    left: 8px; top: 8px;
+    left: 44px; top: 8px;
     color: var(--placeholder);
     pointer-events: none;
   }
@@ -179,6 +191,7 @@
     <textarea id="ta" spellcheck="false" wrap="off"></textarea>
     <div id="ph">Klik di sini untuk mulai mengetik...<br>Tekan <kbd>Ctrl</kbd> + klik untuk menambah kursor</div>
     <div id="vis">
+      <div id="line-numbers"></div>
       <div id="lines"></div>
       <div id="selections"></div>
       <div id="cursors"></div>
@@ -187,6 +200,7 @@
   <div class="hint">
     <kbd>Ctrl</kbd> + klik: tambah kursor &nbsp;
     <kbd>Ctrl</kbd> + klik + seret: pilih teks pada kursor baru &nbsp;
+    <kbd>Ctrl</kbd> + <kbd>A</kbd>: pilih semua &nbsp;
     <kbd>Shift</kbd> + klik/tarik: buat seleksi &nbsp;
     Ketik, hapus, atau panah pada semua kursor sekaligus
   </div>
@@ -196,6 +210,7 @@
 (function(){
   const ta = document.getElementById('ta');
   const vis = document.getElementById('vis');
+  const lnEl = document.getElementById('line-numbers');
   const linesEl = document.getElementById('lines');
   const selEl = document.getElementById('selections');
   const curEl = document.getElementById('cursors');
@@ -207,8 +222,9 @@
   let primary = 0;
   let cw = 10;   // char width
   let lh = 24;   // line height
-  let pad = 4;
-  let lnCol = 32; // line number column width (px)
+  let pad = 4;   // top padding inside #lines
+  let lnCol = 30;// width of line number panel content
+  let textStart = 44; // px from #vis left edge to text start (lnCol + paddings)
 
   // ---------- theme ----------
   const htmlEl = document.documentElement;
@@ -230,6 +246,10 @@
     cw = span.offsetWidth || 10;
     lh = span.offsetHeight || 24;
     document.body.removeChild(span);
+    // text start offset = right edge of line numbers panel relative to #vis
+    const vRect = vis.getBoundingClientRect();
+    const lRect = lnEl.getBoundingClientRect();
+    textStart = Math.round(lRect.right - vRect.left);
   }
   measure();
   window.addEventListener('resize', measure);
@@ -274,6 +294,10 @@
     }
     sels = out;
     if(primary >= sels.length) primary = Math.max(0, sels.length-1);
+  }
+
+  function textStartX(){
+    return textStart;
   }
 
   /* ---------- mutations ---------- */
@@ -379,24 +403,27 @@
   /* ---------- render ---------- */
   function coord(offset){
     const p = offsetToPos(offset);
-    return {left: pad + lnCol + p.col*cw, top: p.line*lh};
+    return {left: textStartX() + p.col*cw, top: pad + p.line*lh};
   }
 
   function render(){
     const lines = splitLines();
     linesEl.innerHTML = '';
+    lnEl.innerHTML = '';
     for(let i=0; i<lines.length; i++){
       const d = document.createElement('div');
       d.className='line';
-      const num = document.createElement('span');
-      num.className='ln';
-      num.textContent = (i+1).toString();
-      const content = document.createElement('span');
-      content.className='line-content';
-      content.textContent = lines[i] || '';
-      d.appendChild(num);
-      d.appendChild(content);
+      d.textContent = lines[i] || '';
+      d.style.height = lh + 'px';
+      d.style.lineHeight = lh + 'px';
       linesEl.appendChild(d);
+
+      const n = document.createElement('div');
+      n.className='ln';
+      n.textContent = (i+1).toString();
+      n.style.height = lh + 'px';
+      n.style.lineHeight = lh + 'px';
+      lnEl.appendChild(n);
     }
 
     selEl.innerHTML = '';
@@ -407,17 +434,18 @@
       if(s.start===s.end){
         const c = document.createElement('div');
         c.className='cur';
-        c.style.left = (pad + lnCol + a.col*cw) + 'px';
-        c.style.top = (a.line*lh) + 'px';
+        const cPos = coord(s.start);
+        c.style.left = cPos.left + 'px';
+        c.style.top = cPos.top + 'px';
         c.style.height = lh + 'px';
         curEl.appendChild(c);
       } else {
         if(a.line===b.line){
           const d = document.createElement('div');
           d.className='sel';
-          d.style.left = (pad + lnCol + a.col*cw)+'px';
+          d.style.left = (textStartX() + a.col*cw)+'px';
           d.style.width = Math.max(1, (b.col-a.col)*cw) + 'px';
-          d.style.top = (a.line*lh) + 'px';
+          d.style.top = (pad + a.line*lh) + 'px';
           d.style.height = lh + 'px';
           selEl.appendChild(d);
         } else {
@@ -425,17 +453,17 @@
           for(let ln=startLine; ln<=endLine; ln++){
             const d = document.createElement('div');
             d.className='sel';
-            d.style.top = (ln*lh)+'px';
+            d.style.top = (pad + ln*lh)+'px';
             d.style.height = lh+'px';
             if(ln===startLine){
-              d.style.left = (pad + lnCol + a.col*cw)+'px';
+              d.style.left = (textStartX() + a.col*cw)+'px';
               const lineLen = getLineText(ln).length;
               d.style.width = Math.max(1, (lineLen - a.col)*cw) + 'px';
             } else if(ln===endLine){
-              d.style.left = (pad + lnCol)+'px';
+              d.style.left = textStartX()+'px';
               d.style.width = Math.max(1, b.col*cw) + 'px';
             } else {
-              d.style.left = (pad + lnCol)+'px';
+              d.style.left = textStartX()+'px';
               d.style.width = (getLineText(ln).length*cw) + 'px';
             }
             selEl.appendChild(d);
@@ -463,6 +491,12 @@
     if(e.key==='Enter'){ e.preventDefault(); insertStr('\n'); render(); return; }
     if(e.key==='Tab'){ e.preventDefault(); insertStr('    '); render(); return; }
 
+    if(ctrl && e.key.toLowerCase()==='l'){ e.preventDefault(); /* removed: select line */ render(); return; }
+    if(ctrl && e.key.toLowerCase()==='d'){ e.preventDefault(); /* removed: select next occurrence */ render(); return; }
+
+    // Ctrl+A: select all
+    if(ctrl && e.key.toLowerCase()==='a'){ e.preventDefault(); sels=[{start:0, end:text.length}]; primary=0; normalize(); render(); return; }
+
     // Printable characters: insert at all cursors
     if(e.key.length===1 && !e.ctrlKey && !e.metaKey && !e.altKey){
       e.preventDefault();
@@ -488,8 +522,8 @@
   /* ---------- mouse ---------- */
   function offsetFromEvent(e){
     const rect = vis.getBoundingClientRect();
-    const x = e.clientX - rect.left + vis.scrollLeft - pad - lnCol;
-    const y = e.clientY - rect.top + vis.scrollTop;
+    const x = e.clientX - rect.left + vis.scrollLeft - textStartX();
+    const y = e.clientY - rect.top + vis.scrollTop - pad;
     const line = Math.floor(Math.max(0, y)/lh);
     const col = Math.floor(Math.max(0, x)/cw);
     return posToOffset(line, col);
@@ -502,14 +536,18 @@
     dragging = true;
     dragStart = offset;
     if(ctrl){
-      // tambah kursor baru pada posisi klik, lalu diperlebar lewat drag
+      // tambah kursor baru pada posisi klik; diperlebar menjadi seleksi saat di-drag
       sels.push({start:offset, end:offset});
-      primary = sels.length-1;
     } else {
       sels = [{start:offset, end:offset}];
-      primary = 0;
     }
     normalize();
+    if(ctrl){
+      primary = sels.findIndex(s => s.start === offset && s.end === offset);
+      if(primary < 0) primary = sels.length-1;
+    } else {
+      primary = 0;
+    }
     render();
   });
 
@@ -517,9 +555,10 @@
     if(!dragging) return;
     const offset = offsetFromEvent(e);
     const cur = sels[primary];
-    cur.start = dragStart;
-    cur.end = offset;
-    normalize();
+    // perlebar kursor aktif menjadi seleksi, menyesuaikan arah seret
+    if(offset < dragStart){ cur.start = offset; cur.end = dragStart; }
+    else { cur.start = dragStart; cur.end = offset; }
+    clampSel(cur);
     render();
   });
 
@@ -527,7 +566,13 @@
     if(dragging){
       dragging = false;
       const cur = sels[primary];
-      if(cur.start===cur.end){ primary = sels.indexOf(cur); }
+      clampSel(cur);
+      if(cur.start===cur.end){
+        // tidak ada gerakan: tetap jadi kursor tunggal di posisi tersebut
+        primary = sels.findIndex(s => s.start === cur.start && s.end === cur.end);
+        if(primary < 0) primary = 0;
+      }
+      normalize();
       render();
     }
   });
@@ -561,7 +606,7 @@
   document.getElementById('btnTheme').onclick = function(){ applyTheme(theme === 'dark' ? 'light' : 'dark'); };
 
   // init
-  setText('Selamat datang di Multi-Cursor Editor\n\nCoba fitur berikut:\n1. Tekan Ctrl lalu klik di beberapa baris untuk menambah kursor\n2. Ketik sekaligus di semua kursor\n3. Tekan Ctrl + klik + seret untuk membuat seleksi pada kursor baru\n4. Tekan Shift + klik/tarik untuk seleksi\n5. Gunakan tombol di atas untuk salin, tempel, atau unduh\n');
+  setText('Selamat datang di Multi-Cursor Editor\n\nCoba fitur berikut:\n1. Tekan Ctrl lalu klik di beberapa baris untuk menambah kursor\n2. Ketik sekaligus di semua kursor\n3. Tekan Ctrl + klik + seret untuk membuat seleksi pada kursor baru\n4. Tekan Ctrl + A untuk memilih semua teks\n5. Tekan Shift + klik/tarik untuk seleksi\n6. Gunakan tombol di atas untuk salin, tempel, atau unduh\n');
 })();
 </script>
 </body>
