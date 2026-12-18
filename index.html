@@ -121,6 +121,8 @@
     padding: 4px 10px 4px 4px;
     text-align: right;
     color: var(--text-muted);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
     user-select: none;
     font: inherit;
     line-height: 1.5;
@@ -535,6 +537,7 @@
     const offset = offsetFromEvent(e);
     dragging = true;
     dragStart = offset;
+    ta.focus();  // pastikan keyboard shortcut bisa langsung digunakan setelah klik
     if(ctrl){
       // tambah kursor baru pada posisi klik; diperlebar menjadi seleksi saat di-drag
       sels.push({start:offset, end:offset});
