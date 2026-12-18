@@ -536,6 +536,7 @@
 
   vis.addEventListener('mousedown', function(e){
     if(e.button!==0) return;
+    e.preventDefault();  // mencegah browser mengambil fokus dari #ta
     const ctrl = e.ctrlKey || e.metaKey;
     const offset = offsetFromEvent(e);
     dragging = true;
