@@ -1,30 +1,585 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Multi-Cursor Editor</title>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Cursor Text Editor</title>
 <style>
+  * { box-sizing: border-box; }
 
-:root{--bg:#1e1e1e;--fg:#d4d4d4;--toolbar:#2d2d2d;--border:#444;--button:#3e3e3e;--button-fg:#ddd;--button-border:#555;--button-hover:#4c4c4c;--placeholder:#777;--hint:#888;--caret:#fff;--selection:rgba(0,120,204,.38)}:root[data-theme="light"]{--bg:#fff;--fg:#222;--toolbar:#f0f0f0;--border:#ccc;--button:#e5e5e5;--button-fg:#222;--button-border:#bbb;--button-hover:#d5d5d5;--placeholder:#999;--hint:#666;--caret:#111;--selection:rgba(0,120,204,.28)}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px Consolas,Monaco,"Courier New",monospace}
-#app{height:100%;display:flex;flex-direction:column}#toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--toolbar);border-bottom:1px solid var(--border)}button{background:var(--button);color:var(--button-fg);border:1px solid var(--button-border);padding:6px 12px;border-radius:3px;cursor:pointer;font:13px inherit}button:hover{background:var(--button-hover)}
-#editor{position:relative;flex:1;overflow:hidden}#view{position:absolute;inset:0;overflow:auto;padding:4px;white-space:pre;line-height:24px;font:16px/24px Consolas,Monaco,"Courier New",monospace;user-select:none}
-#lines{position:relative;min-width:max-content}.line{height:24px;line-height:24px;white-space:pre}
-#overlay{position:absolute;inset:0;pointer-events:none}.sel,.cur{position:absolute;pointer-events:none}.sel{background:var(--selection);height:24px}.cur{width:2px;height:24px;background:var(--caret);animation:blink 1.2s step-end infinite}@keyframes blink{50%{opacity:0}}
-#input{position:absolute;inset:0;width:100%;height:100%;opacity:1;color:transparent;pointer-events:auto;z-index:3;resize:none;outline:none;border:0;background:transparent;caret-color:var(--caret);font:16px/24px Consolas,Monaco,"Courier New",monospace}
-#placeholder{position:absolute;left:8px;top:8px;color:var(--placeholder);pointer-events:none}.hint{padding:5px 8px;color:var(--hint);font:12px Arial}
-.theme-switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}.theme-label{font:16px Arial;color:var(--button-fg)}.theme-switch input{position:absolute;opacity:0;width:1px;height:1px}.switch-track{width:42px;height:22px;border-radius:12px;background:#777;border:1px solid var(--button-border);display:inline-flex;align-items:center;padding:2px;transition:background .18s}.switch-knob{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transform:translateX(0);transition:transform .18s}.theme-switch input:checked+.switch-track{background:#4a90e2}.theme-switch input:checked+.switch-track .switch-knob{transform:translateX(20px)}.theme-switch input:focus-visible+.switch-track{outline:2px solid #569cd6;outline-offset:2px}
-</style></head><body><div id="app"><div id="toolbar"><strong style="color:#569cd6">Multi-Cursor Editor</strong><span style="flex:1"></span><button id="clear">Hapus Semua</button><label class="theme-switch" title="Light / Dark mode"><span class="theme-label">☀</span><input type="checkbox" id="themeToggle" aria-label="Aktifkan light mode"><span class="switch-track"><span class="switch-knob"></span></span><span class="theme-label">☾</span></label><button id="copy">Salin</button><button id="paste">Tempel</button><button id="download">Unduh .txt</button></div>
-<div id="editor"><div id="view"><div id="lines"></div><div id="overlay"></div></div><textarea id="input" spellcheck="false" wrap="off"></textarea><div id="placeholder">Klik untuk mulai mengetik... (Ctrl+klik untuk menambah kursor)</div></div><div class="hint">Ctrl+klik: tambah kursor · Ketik/hapus di semua kursor · Unduh sebagai TXT</div></div>
-<script>(()=>{const input=document.querySelector('#input'),view=document.querySelector('#view'),editor=document.querySelector('#editor'),linesEl=document.querySelector('#lines'),overlay=document.querySelector('#overlay'),ph=document.querySelector('#placeholder');let text='',sels=[{start:0,end:0}],primary=0,dragging=false,dragAnchor=0;const LH=24,PAD=4,CW=9.6;const split=()=>text.split('\n');
-function offsetToPos(offset){offset=Math.max(0,Math.min(text.length,offset));let line=0,last=0;for(let i=0;i<offset;i++)if(text[i]==='\n'){line++;last=i+1}return{line,col:offset-last}}
-function posToOffset(line,col){const arr=split();line=Math.max(0,Math.min(arr.length-1,line));let n=0;for(let i=0;i<line;i++)n+=arr[i].length+1;return n+Math.max(0,Math.min(arr[line].length,col))}
-function normalize(){sels=sels.map(s=>({start:Math.max(0,Math.min(text.length,Math.min(s.start,s.end))),end:Math.max(0,Math.min(text.length,Math.max(s.start,s.end)))})).sort((a,b)=>a.start-b.start);let out=[];for(const s of sels){let last=out[out.length-1];if(last&&s.start<last.end)last.end=Math.max(last.end,s.end);else out.push({...s})}sels=out;primary=Math.max(0,Math.min(primary,sels.length-1)}
-function sync(){input.value=text;let p=sels[primary]||{end:0};input.setSelectionRange(p.end,p.end)}
-function render(){linesEl.innerHTML='';split().forEach(line=>{let d=document.createElement('div');d.className='line';d.textContent=line||' ';linesEl.appendChild(d)});overlay.innerHTML='';for(const s of sels){const a=offsetToPos(s.start),b=offsetToPos(s.end);if(s.start===s.end){const c=document.createElement('div');c.className='cur';c.style.left=(PAD+a.col*CW)+'px';c.style.top=(PAD+a.line*LH)+'px';overlay.appendChild(c)}else{for(let ln=a.line;ln<=b.line;ln++){let d=document.createElement('div');d.className='sel';d.style.top=(PAD+ln*LH)+'px';let left=ln===a.line?PAD+a.col*CW:PAD;let right=ln===b.line?PAD+b.col*CW:PAD+split()[ln].length*CW;if(ln===a.line&&ln===b.line)right=PAD+b.col*CW;d.style.left=left+'px';d.style.width=Math.max(CW,right-left)+'px';overlay.appendChild(d)}}}sync();ph.style.display=text?'none':'block'}
-function applyEdits(edits){edits.sort((a,b)=>b.start-a.start);let t=text;for(const e of edits)t=t.slice(0,e.start)+e.insert+t.slice(e.end);const ascending=[...edits].sort((a,b)=>a.start-b.start);let newSels=ascending.map(e=>{let shift=0;for(const other of ascending){if(other===e)break;shift+=other.insert.length-(other.end-other.start)}let pos=e.start+shift+e.insert.length;return{start:pos,end:pos}});text=t;sels=newSels.length?newSels:[{start:0,end:0}];primary=Math.min(primary,sels.length-1);normalize()}
-function insert(str){applyEdits(sels.map(s=>({start:s.start,end:s.end,insert:str})));render()}
-function backspace(){let edits=sels.map(s=>({start:s.start===s.end?Math.max(0,s.start-1):s.start,end:s.end,insert:''})).filter(e=>e.start!==e.end);applyEdits(edits);render()}
-function del(){let edits=sels.map(s=>({start:s.start,end:s.start===s.end?Math.min(text.length,s.end+1):s.end,insert:''})).filter(e=>e.start!==e.end);applyEdits(edits);render()}
-function move(dir){sels=sels.map(s=>{let p=offsetToPos(s.end),ln=split(),col=p.col;if(dir==='left'){if(col)col--;else if(p.line){p.line--;col=ln[p.line].length}}if(dir==='right'){if(col<ln[p.line].length)col++;else if(p.line<ln.length-1){p.line++;col=0}}if(dir==='up'&&p.line){p.line--;col=Math.min(col,ln[p.line].length)}if(dir==='down'&&p.line<ln.length-1){p.line++;col=Math.min(col,ln[p.line].length)}let o=posToOffset(p.line,col);return{start:o,end:o}});normalize();render()}
-function offsetAt(e){const r=view.getBoundingClientRect(),x=e.clientX-r.left+view.scrollLeft-PAD,y=e.clientY-r.top+view.scrollTop-PAD;let ln=Math.floor(Math.max(0,y)/LH),col=Math.round(Math.max(0,x)/CW);return posToOffset(ln,col)}
-input.addEventListener('keydown',e=>{let mod=e.ctrlKey||e.metaKey;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&!e.shiftKey){e.preventDefault();move(e.key.slice(5).toLowerCase());return}if(e.key==='Backspace'){e.preventDefault();backspace();return}if(e.key==='Delete'){e.preventDefault();del();return}if(e.key==='Enter'){e.preventDefault();insert('\n');return}if(e.key==='Tab'){e.preventDefault();insert('    ');return}if(e.key.length===1&&!mod&&!e.altKey){e.preventDefault();insert(e.key)}});
-input.addEventListener('paste',e=>{e.preventDefault();insert(e.clipboardData.getData('text'))});editor.addEventListener('mousedown',e=>{if(e.button!==0)return;let o=offsetAt(e);dragging=true;dragAnchor=o;if(e.ctrlKey||e.metaKey){sels.push({start:o,end:o});primary=sels.length-1;normalize()}else{sels=[{start:o,end:o}];primary=0}render();input.focus()});window.addEventListener('mousemove',e=>{if(!dragging)return;let o=offsetAt(e);sels[primary]={start:dragAnchor,end:o};normalize();render()});window.addEventListener('mouseup',()=>dragging=false);
-document.querySelector('#clear').onclick=()=>{text='';sels=[{start:0,end:0}];primary=0;render()};const themeToggle=document.querySelector('#themeToggle');const root=document.documentElement;const themes={light:{'--bg':'#fff','--fg':'#222','--toolbar':'#f0f0f0','--border':'#ccc','--button':'#e5e5e5','--button-fg':'#222','--button-border':'#bbb','--button-hover':'#d5d5d5','--placeholder':'#999','--hint':'#666','--caret':'#111','--selection':'rgba(0,120,204,.28)'},dark:{'--bg':'#1e1e1e','--fg':'#d4d4d4','--toolbar':'#2d2d2d','--border':'#444','--button':'#3e3e3e','--button-fg':'#ddd','--button-border':'#555','--button-hover':'#4c4c4c','--placeholder':'#777','--hint':'#888','--caret':'#fff','--selection':'rgba(0,120,204,.38)'}};function applyTheme(theme){root.dataset.theme=theme;Object.entries(themes[theme]).forEach(([name,value])=>root.style.setProperty(name,value));themeToggle.checked=theme==='light';}applyTheme('light');themeToggle.addEventListener('change',()=>applyTheme(themeToggle.checked?'light':'dark'));document.querySelector('#copy').onclick=()=>navigator.clipboard.writeText(sels.map(s=>text.slice(s.start,s.end)).join('\n'));document.querySelector('#paste').onclick=()=>navigator.clipboard.readText().then(insert);document.querySelector('#download').onclick=()=>{let blob=new Blob([text],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='editor-output.txt';a.click();URL.revokeObjectURL(url)};text='';render()})();</script></body></html>
+  :root {
+    --bg: #ffffff;
+    --surface: #f0f0f0;
+    --border: #cccccc;
+    --text: #1a1a1a;
+    --text-muted: #666666;
+    --button-bg: #e0e0e0;
+    --button-border: #999999;
+    --button-text: #1a1a1a;
+    --button-hover: #d0d0d0;
+    --cursor-bg: #000000;
+    --selection-bg: rgba(0, 120, 204, 0.35);
+    --placeholder: #888888;
+    --hint: #666666;
+  }
+
+  [data-theme="dark"] {
+    --bg: #1e1e1e;
+    --surface: #2d2d2d;
+    --border: #3c3c3c;
+    --text: #d4d4d4;
+    --text-muted: #888;
+    --button-bg: #3e3e3e;
+    --button-border: #555;
+    --button-text: #ccc;
+    --button-hover: #4c4c4c;
+    --cursor-bg: #fff;
+    --placeholder: #666;
+    --hint: #888;
+  }
+
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Consolas', 'Monaco', 'Courier New', monospace; }
+  #wrap { height: 100%; display: flex; flex-direction: column; }
+
+  /* Toolbar */
+  #toolbar {
+    padding: 8px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  #toolbar button {
+    background: var(--button-bg);
+    border: 1px solid var(--button-border);
+    color: var(--button-text);
+    padding: 6px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  #toolbar button:hover { background: var(--button-hover); }
+  #toolbar button.active { background: #007acc; border-color: #007acc; color: #fff; }
+  #toolbar kbd {
+    background: #333;
+    border: 1px solid #555;
+    border-radius: 3px;
+    padding: 1px 4px;
+    margin: 0 2px;
+    font-size: 11px;
+    color: #fff;
+  }
+
+  /* Editor area */
+  #editor-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #1e1e1e;
+  }
+
+  /* Hidden real textarea that captures keyboard input */
+  #ta {
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    opacity: 0;
+    caret-color: transparent;
+    pointer-events: none;
+    z-index: 5;
+    background: transparent;
+    font: inherit;
+    resize: none;
+    outline: none;
+  }
+
+  /* Visual rendering layer */
+  #vis {
+    position: relative;
+    width: 100%; height: 100%;
+    overflow: auto;
+    font: inherit;
+    white-space: pre;
+    line-height: 1.5;
+    padding: 4px;
+    user-select: none;
+  }
+
+  .line { position: relative; }
+
+  /* Selection highlight (same-line only for simplicity; cursors work across lines) */
+  .sel {
+    position: absolute;
+    background: rgba(0, 120, 204, 0.35);
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Cursor */
+  .cur {
+    position: absolute;
+    width: 2px;
+    background: var(--cursor-bg);
+    pointer-events: none;
+    z-index: 2;
+    animation: blink 1.2s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Placeholder when empty */
+  #ph {
+    position: absolute;
+    left: 8px; top: 8px;
+    color: var(--placeholder);
+    pointer-events: none;
+  }
+
+  .hint {
+    font-size: 12px;
+    color: var(--hint);
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div id="wrap">
+  <div id="toolbar">
+    <span style="font-weight:bold; color:#569cd6;">Multi-Cursor Editor</span>
+    <button id="btnTheme" title="Ganti tema terang/gelap">🌙/☀️</button>
+    <div style="flex:1"></div>
+    <button id="btnClear">Hapus Semua</button>
+    <button id="btnSelLine">Pilih Baris <kbd>Ctrl+L</kbd></button>
+    <button id="btnSelNext">Pilih Sama Berikutnya <kbd>Ctrl+D</kbd></button>
+    <button id="btnCopy">Salin</button>
+    <button id="btnPaste">Tempel</button>
+    <button id="btnDownload">Unduh .txt</button>
+  </div>
+
+  <div id="editor-wrap">
+    <textarea id="ta" spellcheck="false" wrap="off"></textarea>
+    <div id="ph">Klik di sini untuk mulai mengetik...<br>Tekan <kbd>Ctrl</kbd> + klik untuk menambah kursor</div>
+    <div id="vis">
+      <div id="lines"></div>
+      <div id="selections"></div>
+      <div id="cursors"></div>
+    </div>
+  </div>
+  <div class="hint">
+    <kbd>Ctrl</kbd> + klik: tambah kursor &nbsp;
+    <kbd>Ctrl</kbd> + <kbd>D</kbd>: pilih kemunculan berikutnya &nbsp;
+    <kbd>Ctrl</kbd> + <kbd>L</kbd>: pilih baris penuh &nbsp;
+    <kbd>Shift</kbd> + klik/tarik: buat seleksi &nbsp;
+    Ketik, hapus, atau panah pada semua kursor sekaligus
+  </div>
+</div>
+
+<script>
+(function(){
+  const ta = document.getElementById('ta');
+  const vis = document.getElementById('vis');
+  const linesEl = document.getElementById('lines');
+  const selEl = document.getElementById('selections');
+  const curEl = document.getElementById('cursors');
+  const ph = document.getElementById('ph');
+
+  let text = '';
+  // selections: array of {start,end} (end-exclusive), sorted, may overlap -> normalized
+  let sels = [{start:0, end:0}];
+  let primary = 0;
+  let cw = 10;   // char width
+  let lh = 24;   // line height
+  let pad = 4;
+
+  // ---------- theme ----------
+  const htmlEl = document.documentElement;
+  let theme = localStorage.getItem('theme') || 'light';
+  function applyTheme(t){ theme = t; if(t === 'dark'){ htmlEl.setAttribute('data-theme','dark'); } else { htmlEl.removeAttribute('data-theme'); } localStorage.setItem('theme', t); }
+  applyTheme(theme);
+
+  let dragging = false;
+  let dragStart = null;
+
+  function measure(){
+    const s = getComputedStyle(ta);
+    const span = document.createElement('span');
+    span.style.font = s.font;
+    span.style.visibility = 'hidden';
+    span.style.whiteSpace = 'pre';
+    span.textContent = 'x';
+    document.body.appendChild(span);
+    cw = span.offsetWidth || 10;
+    lh = span.offsetHeight || 24;
+    document.body.removeChild(span);
+  }
+  measure();
+  window.addEventListener('resize', measure);
+
+  /* ---------- coordinate helpers ---------- */
+  function splitLines(){
+    return text.split('\n');
+  }
+
+  function offsetToPos(o){
+    let line=0, col=0;
+    for(let i=0; i<text.length && i<o; i++){
+      if(text[i]==='\n'){ line++; col=0; } else { col++; }
+    }
+    return {line, col};
+  }
+  function posToOffset(line, col){
+    let o=0;
+    for(let i=0;i<line;i++){
+      const nl = text.indexOf('\n', o);
+      o = nl<0 ? text.length : nl+1;
+    }
+    return Math.min(o+col, text.length);
+  }
+
+  function clampSel(s){
+    s.start = Math.max(0, Math.min(text.length, s.start));
+    s.end = Math.max(0, Math.min(text.length, s.end));
+    if(s.start > s.end){ const t=s.start; s.start=s.end; s.end=t; }
+  }
+
+  function normalize(){
+    sels.sort((a,b)=>a.start-b.start);
+    const out=[];
+    for(const s of sels){
+      const last = out[out.length-1];
+      if(last && s.start <= last.end){
+        last.end = Math.max(last.end, s.end);
+      } else {
+        out.push({start:s.start, end:s.end});
+      }
+    }
+    sels = out;
+    if(primary >= sels.length) primary = Math.max(0, sels.length-1);
+  }
+
+  /* ---------- mutations ---------- */
+  function setText(t){
+    text = t || '';
+    sels = [{start:0, end:0}];
+    primary = 0;
+    normalize();
+    render();
+    syncTA();
+  }
+
+  function syncTA(){
+    ta.value = text;
+    const cur = sels[primary];
+    ta.selectionStart = cur.end;
+    ta.selectionEnd = cur.end;
+  }
+
+  function getLineText(line){
+    return splitLines()[line] || '';
+  }
+
+  // Insert `str` at every selection/cursor (process right-to-left so offsets stay valid)
+  function insertStr(str){
+    const copy = sels.map(s=>({start:s.start, end:s.end, i:0}));
+    copy.sort((a,b)=> b.start - a.start);
+    let t = text;
+    for(const s of copy){
+      t = t.slice(0, s.start) + str + t.slice(s.end);
+      // shift all other cursors that were after this insertion point
+      for(const o of sels){
+        if(o.end > s.end){ o.start += str.length; o.end += str.length; }
+        else if(o.start === s.end && o.end === s.end && o !== s){ /* zero-width at same spot */ o.start += str.length; o.end += str.length; }
+      }
+    }
+    text = t;
+    normalize();
+    // advance primary cursor
+    const p = sels[primary];
+    p.start += str.length;
+    p.end += str.length;
+    normalize();
+  }
+
+  function delBefore(){
+    // backspace
+    const copy = sels.map(s=>({start:s.start, end:s.end})).sort((a,b)=> b.start - a.start);
+    let t = text;
+    for(const s of copy){
+      let ds = s.start, de = s.end;
+      if(ds===de){ if(ds>0) ds--; }
+      if(de>ds){
+        t = t.slice(0,ds) + t.slice(de);
+        const rem = de-ds;
+        for(const o of sels){
+          if(o.start > de){ o.start -= rem; o.end -= rem; }
+          else if(o.start > ds && o.start <= de){ o.start = ds; o.end = ds; }
+        }
+      }
+    }
+    text = t;
+    normalize();
+  }
+
+  function delAfter(){
+    const copy = sels.map(s=>({start:s.start, end:s.end})).sort((a,b)=> b.start - a.start);
+    let t = text;
+    for(const s of copy){
+      let ds = s.start, de = s.end;
+      if(ds===de){ de++; }
+      if(de>ds && ds<text.length){
+        t = t.slice(0,ds) + t.slice(de);
+        const rem = de-ds;
+        for(const o of sels){
+          if(o.start > de){ o.start -= rem; o.end -= rem; }
+          else if(o.start >= ds && o.start < de){ o.start = ds; o.end = ds; }
+        }
+      }
+    }
+    text = t;
+    normalize();
+  }
+
+  function move(dir){
+    const lines = splitLines();
+    for(const s of sels){
+      const p = offsetToPos(s.end);
+      if(dir==='left'){
+        if(p.col>0) p.col--;
+        else if(p.line>0){ p.line--; p.col = getLineText(p.line).length; }
+      } else if(dir==='right'){
+        const len = getLineText(p.line).length;
+        if(p.col < len) p.col++;
+        else if(p.line < lines.length-1){ p.line++; p.col=0; }
+      } else if(dir==='up'){
+        if(p.line>0){ p.line--; p.col = Math.min(p.col, getLineText(p.line).length); }
+      } else if(dir==='down'){
+        if(p.line < lines.length-1){ p.line++; p.col = Math.min(p.col, getLineText(p.line).length); }
+      }
+      s.start = s.end = posToOffset(p.line, p.col);
+    }
+    normalize();
+  }
+
+  function selectLine(){
+    const p = offsetToPos(sels[primary].end);
+    const start = posToOffset(p.line, 0);
+    const end = start + getLineText(p.line).length;
+    sels[primary] = {start, end};
+    normalize();
+  }
+
+  function selectNextOccurrence(){
+    const cur = sels[primary];
+    if(cur.start===cur.end) return;
+    const needle = text.slice(cur.start, cur.end);
+    let idx = text.indexOf(needle, cur.end);
+    if(idx<0) idx = text.indexOf(needle);
+    if(idx<0) return;
+    sels.push({start: idx, end: idx+needle.length});
+    primary = sels.length-1;
+    normalize();
+  }
+
+  /* ---------- render ---------- */
+  function coord(offset){
+    const p = offsetToPos(offset);
+    return {left: pad + p.col*cw, top: p.line*lh};
+  }
+
+  function render(){
+    const lines = splitLines();
+    linesEl.innerHTML = '';
+    for(let i=0; i<lines.length; i++){
+      const d = document.createElement('div');
+      d.className='line';
+      d.textContent = lines[i] || '';
+      linesEl.appendChild(d);
+    }
+
+    selEl.innerHTML = '';
+    curEl.innerHTML = '';
+    for(const s of sels){
+      const a = offsetToPos(s.start);
+      const b = offsetToPos(s.end);
+      if(s.start===s.end){
+        const c = document.createElement('div');
+        c.className='cur';
+        c.style.left = (pad + a.col*cw) + 'px';
+        c.style.top = (a.line*lh) + 'px';
+        c.style.height = lh + 'px';
+        curEl.appendChild(c);
+      } else {
+        if(a.line===b.line){
+          const d = document.createElement('div');
+          d.className='sel';
+          d.style.left = (pad + a.col*cw)+'px';
+          d.style.width = Math.max(1, (b.col-a.col)*cw) + 'px';
+          d.style.top = (a.line*lh) + 'px';
+          d.style.height = lh + 'px';
+          selEl.appendChild(d);
+        } else {
+          // multi-line: highlight per line segment
+          const startLine = a.line, endLine = b.line;
+          for(let ln=startLine; ln<=endLine; ln++){
+            const d = document.createElement('div');
+            d.className='sel';
+            d.style.top = (ln*lh)+'px';
+            d.style.height = lh+'px';
+            if(ln===startLine){
+              d.style.left = (pad + a.col*cw)+'px';
+              const lineLen = getLineText(ln).length;
+              d.style.width = Math.max(1, (lineLen - a.col)*cw) + 'px';
+            } else if(ln===endLine){
+              d.style.left = (pad)+'px';
+              d.style.width = Math.max(1, b.col*cw) + 'px';
+            } else {
+              d.style.left = (pad)+'px';
+              d.style.width = (getLineText(ln).length*cw) + 'px';
+            }
+            selEl.appendChild(d);
+          }
+        }
+      }
+    }
+    syncTA();
+    ph.style.display = text.length? 'none' : 'block';
+  }
+
+  /* ---------- input / keyboard ---------- */
+  ta.addEventListener('keydown', function(e){
+    // Ctrl/Cmd modifiers
+    const ctrl = e.ctrlKey || e.metaKey;
+    const shift = e.shiftKey;
+
+    // Navigation
+    if(e.key==='ArrowLeft' && !ctrl && !shift){ e.preventDefault(); move('left'); render(); return; }
+    if(e.key==='ArrowRight' && !ctrl && !shift){ e.preventDefault(); move('right'); render(); return; }
+    if(e.key==='ArrowUp' && !ctrl){ e.preventDefault(); move('up'); render(); return; }
+    if(e.key==='ArrowDown' && !ctrl){ e.preventDefault(); move('down'); render(); return; }
+
+    // Backspace / Delete
+    if(e.key==='Backspace'){ e.preventDefault(); delBefore(); render(); return; }
+    if(e.key==='Delete'){ e.preventDefault(); delAfter(); render(); return; }
+
+    // Enter
+    if(e.key==='Enter'){ e.preventDefault(); insertStr('\n'); render(); return; }
+    if(e.key==='Tab'){ e.preventDefault(); insertStr('    '); render(); return; }
+
+    // Ctrl+L select line
+    if(ctrl && e.key.toLowerCase()==='l'){ e.preventDefault(); selectLine(); render(); return; }
+    // Ctrl+D select next occurrence
+    if(ctrl && e.key.toLowerCase()==='d'){ e.preventDefault(); selectNextOccurrence(); render(); return; }
+
+    // Printable characters: insert at all cursors
+    if(e.key.length===1 && !e.ctrlKey && !e.metaKey && !e.altKey){
+      e.preventDefault();
+      insertStr(e.key);
+      render();
+      return;
+    }
+  });
+
+  ta.addEventListener('input', function(){
+    // Handle paste / IME / other bulk input
+    const val = ta.value;
+    if(val === text) return;
+    if(val.length > text.length){
+      // pasted text: insert at all cursors (same text at each)
+      const added = val.slice(text.length); // rough approximation; good enough for paste
+      insertStr(added);
+    } else {
+      // fallback: reset text (rare)
+      text = val;
+      normalize();
+    }
+    render();
+  });
+
+  /* ---------- mouse ---------- */
+  function offsetFromEvent(e){
+    const rect = vis.getBoundingClientRect();
+    const x = e.clientX - rect.left + vis.scrollLeft - pad;
+    const y = e.clientY - rect.top + vis.scrollTop;
+    const line = Math.floor(Math.max(0, y)/lh);
+    const col = Math.floor(Math.max(0, x)/cw);
+    return posToOffset(line, col);
+  }
+
+  vis.addEventListener('mousedown', function(e){
+    if(e.button!==0) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const offset = offsetFromEvent(e);
+    dragging = true;
+    dragStart = offset;
+    if(ctrl){
+      // add new cursor at offset
+      sels.push({start:offset, end:offset});
+      primary = sels.length-1;
+    } else {
+      sels = [{start:offset, end:offset}];
+      primary = 0;
+    }
+    normalize();
+    render();
+  });
+
+  window.addEventListener('mousemove', function(e){
+    if(!dragging) return;
+    const offset = offsetFromEvent(e);
+    const cur = sels[primary];
+    cur.start = dragStart;
+    cur.end = offset;
+    normalize();
+    render();
+  });
+
+  window.addEventListener('mouseup', function(){
+    if(dragging){
+      dragging = false;
+      // if zero-length, convert to single cursor at that spot
+      const cur = sels[primary];
+      if(cur.start===cur.end){ primary = sels.indexOf(cur); }
+      render();
+    }
+  });
+
+  // Click without drag should still place cursor (mousedown already does, but ensure focus)
+  vis.addEventListener('click', function(){
+    ta.focus();
+  });
+
+  /* ---------- toolbar ---------- */
+  document.getElementById('btnClear').onclick = function(){ setText(''); };
+  document.getElementById('btnSelLine').onclick = function(){ selectLine(); render(); };
+  document.getElementById('btnSelNext').onclick = function(){ selectNextOccurrence(); render(); };
+  document.getElementById('btnCopy').onclick = function(){
+    const cur = sels[primary];
+    navigator.clipboard.writeText(text.slice(cur.start, cur.end));
+  };
+  document.getElementById('btnPaste').onclick = function(){
+    navigator.clipboard.readText().then(t=>{
+      insertStr(t);
+      render();
+    });
+  };
+  document.getElementById('btnDownload').onclick = function(){
+    const blob = new Blob([text], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'editor-output.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  document.getElementById('btnTheme').onclick = function(){ applyTheme(theme === 'dark' ? 'light' : 'dark'); };
+
+  // init
+  setText('Selamat datang di Multi-Cursor Editor\n\nCoba fitur berikut:\n1. Tekan Ctrl lalu klik di beberapa baris untuk menambah kursor\n2. Ketik sekaligus di semua kursor\n3. Tekan Ctrl+L untuk memilih baris penuh\n4. Tekan Ctrl+D untuk memilih kata yang sama berikutnya\n5. Tekan Shift + klik/tarik untuk seleksi\n6. Gunakan tombol di atas untuk salin, tempel, atau unduh\n');
+})();
+</script>
+</body>
+</html>
