@@ -656,36 +656,37 @@ editorWrap.addEventListener('keydown', (e) => {
 
   // Ctrl/Cmd shortcuts (including Ctrl+Left/Right word navigation)
   if (e.ctrlKey || e.metaKey) {
-    const lowerKey = e.key.toLowerCase();
-    // Ctrl+Left/Right: move by word (text editor style)
-    if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
-    if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
-    if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
-    if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
-    if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
-    if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
-  }
+      const lowerKey = e.key.toLowerCase();
+      // Ctrl+Left/Right: move by word (text editor style)
+      if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
+      if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
+      if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
+      if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
+      if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
+      if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
+    }
 
-  e.preventDefault();
+    // Only prevent default for Ctrl shortcuts; allow regular key events to propagate
+    // (don't call e.preventDefault() here for non-Ctrl keys)
 
-  const key = e.key;
+    const key = e.key;
 
-  if (key.length === 1 && key >= ' ') {
-    insertChar(key);
-  } else switch (key) {
-    case 'Backspace': doBackspace(); break;
-    case 'Delete': doDelete(); break;
-    case 'Enter': doEnter(); break;
-    case 'ArrowLeft': moveCursor(-1, 0, e.shiftKey); break;
-    case 'ArrowRight': moveCursor(1, 0, e.shiftKey); break;
-    case 'ArrowUp': moveCursor(0, -1, e.shiftKey); break;
-    case 'ArrowDown': moveCursor(0, 1, e.shiftKey); break;
-    case 'Home': cursors.forEach(c => { if (e.shiftKey) { c.selCol = 0; c.selLine = c.line; } c.column = 0; if (!e.shiftKey) c.selCol = c.column; }); break;
-    case 'End': cursors.forEach(c => { c.column = lines[c.line].length; if (!e.shiftKey) c.selCol = c.column; }); break;
-    case 'PageUp': moveCursor(0, -10, e.shiftKey); break;
-    case 'PageDown': moveCursor(0, 10, e.shiftKey); break;
-    default: return;
-  }
+    if (key.length === 1 && key >= ' ') {
+      insertChar(key);
+    } else switch (key) {
+      case 'Backspace': doBackspace(); break;
+      case 'Delete': doDelete(); break;
+      case 'Enter': doEnter(); break;
+      case 'ArrowLeft': moveCursor(-1, 0, e.shiftKey); break;
+      case 'ArrowRight': moveCursor(1, 0, e.shiftKey); break;
+      case 'ArrowUp': moveCursor(0, -1, e.shiftKey); break;
+      case 'ArrowDown': moveCursor(0, 1, e.shiftKey); break;
+      case 'Home': cursors.forEach(c => { if (e.shiftKey) { c.selCol = 0; c.selLine = c.line; } c.column = 0; if (!e.shiftKey) c.selCol = c.column; }); break;
+      case 'End': cursors.forEach(c => { c.column = lines[c.line].length; if (!e.shiftKey) c.selCol = c.column; }); break;
+      case 'PageUp': moveCursor(0, -10, e.shiftKey); break;
+      case 'PageDown': moveCursor(0, 10, e.shiftKey); break;
+      default: return;
+    }
   normalize();
   resizeCanvas();
   ensureVisible();
