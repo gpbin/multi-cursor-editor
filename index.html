@@ -171,7 +171,7 @@
     <button id="themeBtn" class="secondary" title="Ganti tema (terang/gelap)">🌓</button>
     <button id="exportBtn" title="Ekspor ke file .txt">Ekspor TXT</button>
   </div>
-</header>
+</div>
 <div class="editor-wrap" id="editorWrap" tabindex="0">
   <div class="gutter" id="gutter"></div>
   <div class="canvas-wrap" id="canvasWrap">
@@ -179,7 +179,7 @@
   </div>
 </div>
 <div class="status" id="status">1 kursor aktif</div>
-<div class="hint" id="hint">Klik di dalam teks → kursor otomatis muncul pada <b>setiap baris</b>. Tarik-mouse atau Shift+panah untuk seleksi. Ctrl+A pilih semua, Ctrl+C salin, Ctrl+V tempel, Ctrl+X potong. Ketik mengganti seleksi di semua kursor.</div>
+<div class="hint" id="hint">Klik di dalam teks kursor otomatis muncul pada setiap baris. Tarik-mouse atau Shift+panah untuk seleksi. Ctrl+A pilih semua, Ctrl+C salin, Ctrl+V tempel, Ctrl+X potong. Ketik mengganti seleksi di semua kursor.</div>
 
 <script>
 const editorWrap = document.getElementById('editorWrap');
@@ -193,10 +193,10 @@ const exportBtn = document.getElementById('exportBtn');
 
 const FONT = '16px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
 const LINE_H = 24;
-const PAD_X = 8;        // jarak antar panel nomor baris dan teks
+const PAD_X = 8;
 const PAD_Y = 3;
 const CURSOR_W = 2;
-const GUTTER_W = 32;    // lebar panel nomor baris
+const GUTTER_W = 32;
 
 let charW = 9;
 let lines = [
@@ -211,6 +211,7 @@ let lines = [
   'Coba blokir teks dengan mouse atau Shift+panah kurir.',
   'Tekan Ctrl+A untuk memilih semua teks.',
 ];
+
 let cursors = [{ line: 0, column: 0, selLine: 0, selCol: 0 }];
 let scrollX = 0, scrollY = 0;
 let blinkOn = true;
@@ -530,150 +531,34 @@ function insertChar(ch) {
   resizeCanvas();
 }
 
-// ---------- Movement ----------
-function getWordBoundary(line, col, forward) {
-  const text = lines[line];
-  if (forward) {
-    // Find end of word forward: skip non-space chars, then skip spaces
-    let i = col;
-    while (i < text.length && text[i] !== ' ') i++;
-    // Skip spaces to find start of next word
-    while (i < text.length && text[i] === ' ') i++;
-    // Skip non-space chars (the word itself)
-    while (i < text.length && text[i] !== ' ') i++;
-    return i;
-  } else {
-    // Find start of word backward: skip non-space chars backward
-    let i = col;
-    while (i > 0 && text[i - 1] !== ' ') i--;
-    // Skip spaces backward
-    while (i > 0 && text[i - 1] === ' ') i--;
-    // Skip non-space chars backward (the word itself)
-    while (i > 0 && text[i - 1] !== ' ') i--;
-    return i;
-  }
-}
-
-function moveCursorByWord(dx, shift) {
-  // dx: 1 for right, -1 for left
-  cursors.forEach(c => {
-    const line = c.line;
-    const col = c.column;
-    const text = lines[line];
-    let newCol;
-
-    if (dx > 0) { // moving right
-      newCol = getWordBoundary(line, col, true);
-      // If we're at the end of the line or at a space, move to next word
-      if (newCol >= text.length) {
-        // Try moving to next line
-        let nl = line + 1;
-        if (nl < lines.length) {
-          newCol = getWordBoundary(nl, 0, true);
-          c.line = nl;
-        } else {
-          newCol = text.length;
-          c.line = line;
-        }
-      }
-    } else { // moving left
-      newCol = getWordBoundary(line, col, false);
-      if (newCol === 0 && line > 0) {
-        // Move to end of word in previous line
-        let nl = line - 1;
-        newCol = lines[nl].length;
-        c.line = nl;
-      }
-    }
-
-    if (shift) {
-      c.selLine = c.line;
-      c.selCol = c.column;
-      c.line = c.line; // keep current line
-      c.column = newCol;
-    } else {
-      c.line = c.line;
-      c.column = newCol;
-      c.selLine = c.line;
-      c.selCol = c.column;
-    }
-  });
-  normalize();
-}
-
 // ---------- Events ----------
-canvasWrap.addEventListener('mousedown', (e) => {
-  editorWrap.focus();
-  e.preventDefault();
-  const rect = canvasWrap.getBoundingClientRect();
-  const mx = e.clientX - rect.left + scrollX;
-  const my = e.clientY - rect.top + scrollY;
-  const line = Math.floor((my - PAD_Y) / LINE_H);
-  const col = Math.round((mx - GUTTER_W - PAD_X) / charW);
-  if (line < 0 || line >= lines.length || mx < GUTTER_W + PAD_X) return;
 
-  if (!e.shiftKey) {
-    setMultiCursors(col);
-  } else {
-    cursors.forEach(c => {
-      c.selLine = line;
-      c.selCol = clamp(col, 0, lines[line].length);
-      c.line = line;
-      c.column = clamp(col, 0, lines[line].length);
-    });
-    normalize();
-  }
-  ensureVisible();
-  drawGutter();
-  draw();
-});
-
-canvasWrap.addEventListener('mousemove', (e) => {
-  if (e.buttons === 1 && e.shiftKey) {
-    const rect = canvasWrap.getBoundingClientRect();
-    const mx = e.clientX - rect.left + scrollX;
-    const my = e.clientY - rect.top + scrollY;
-    const line = Math.floor((my - PAD_Y) / LINE_H);
-    const col = Math.round((mx - GUTTER_W - PAD_X) / charW);
-    if (line >= 0 && line < lines.length && mx >= GUTTER_W + PAD_X) {
-      cursors.forEach(c => {
-        c.selLine = line;
-        c.selCol = clamp(col, 0, lines[line].length);
-        c.line = line;
-        c.column = clamp(col, 0, lines[line].length);
-      });
-      normalize();
-      ensureVisible();
-      drawGutter();
-      draw();
-    }
-  }
-});
-
+// CATATAN: listener keydown HARUS di editorWrap (elemen focusable, tabindex=0),
+// bukan di canvasWrap — div tanpa tabindex tidak pernah menerima fokus,
 // sehingga semua shortcut keyboard (Ctrl+A, panah, mengetik) tidak akan jalan.
 editorWrap.addEventListener('keydown', (e) => {
   if (e.key === 'Meta' || e.key === 'Alt' || e.key === 'AltGraph') return;
 
-  // Ctrl/Cmd shortcuts (including Ctrl+Left/Right word navigation)
+  // Handle Ctrl/Cmd shortcuts first (Ctrl+A/C/V/X + Ctrl+Left/Right)
   if (e.ctrlKey || e.metaKey) {
-        const lowerKey = e.key.toLowerCase();
-        // Ctrl+Left/Right: move by word (text editor style)
-        if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
-        if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
-        if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
-        if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
-        if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
-        if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
-      }
+    const lowerKey = e.key.toLowerCase();
+    // Ctrl+Left/Right: move by word (text editor style)
+    if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
+    if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
+    if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
+    if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
+    if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
+    if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
+  }
 
-      // Only prevent default for Ctrl shortcuts; allow regular key events to propagate
-      // (don't call e.preventDefault() here for non-Ctrl keys)
+  // Regular key handling - typing works normally
+  // (e.preventDefault() is NOT called here, allowing default browser behavior)
+  const key = e.key;
 
-      const key = e.key;
-
-    if (key.length === 1 && key >= ' ') {
-      insertChar(key);
-    } else switch (key) {
+  if (key.length === 1 && key >= ' ') {
+    insertChar(key);
+  } else {
+    switch (key) {
       case 'Backspace': doBackspace(); break;
       case 'Delete': doDelete(); break;
       case 'Enter': doEnter(); break;
@@ -687,35 +572,13 @@ editorWrap.addEventListener('keydown', (e) => {
       case 'PageDown': moveCursor(0, 10, e.shiftKey); break;
       default: return;
     }
+  }
   normalize();
   resizeCanvas();
   ensureVisible();
   drawGutter();
   draw();
-}););
-
-function doDeleteOnSelection() {
-  const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
-  order.forEach(c => { deleteSelection(c); });
-  normalize();
-}
-
-// ---------- Export ----------
-exportBtn.addEventListener('click', () => {
-  const text = lines.join('\n');
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'editor-export.txt';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 });
-
-// ---------- Blink ----------
-setInterval(() => { blinkOn = !blinkOn; draw(); }, 500);
 
 // ---------- Init ----------
 window.addEventListener('resize', resizeCanvas);
