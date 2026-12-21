@@ -602,7 +602,10 @@ canvasWrap.addEventListener('mousemove', (e) => {
   }
 });
 
-canvasWrap.addEventListener('keydown', (e) => {
+// CATATAN: listener keydown HARUS di editorWrap (elemen focusable, tabindex=0),
+// bukan di canvasWrap — div tanpa tabindex tidak pernah menerima fokus,
+// sehingga semua shortcut keyboard (Ctrl+A, panah, mengetik) tidak akan jalan.
+editorWrap.addEventListener('keydown', (e) => {
   if (e.key === 'Meta' || e.key === 'Alt' || e.key === 'AltGraph') return;
 
   // Ctrl/Cmd shortcuts
