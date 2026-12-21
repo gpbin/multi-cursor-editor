@@ -526,6 +526,68 @@ function doEnter() {
   normalize();
 }
 
+
+
+function getWordBoundary(line, col, forward) {
+  const text = lines[line];
+  if (forward) {
+    let i = col;
+    while (i < text.length && text[i] !== ' ') i++;
+    while (i < text.length && text[i] === ' ') i++;
+    while (i < text.length && text[i] !== ' ') i++;
+    return i;
+  } else {
+    let i = col;
+    while (i > 0 && text[i - 1] !== ' ') i--;
+    while (i > 0 && text[i - 1] === ' ') i--;
+    while (i > 0 && text[i - 1] !== ' ') i--;
+    return i;
+  }
+}
+
+function moveCursorByWord(dx, shift) {
+  dx = dx > 0 ? 1 : -1;
+  cursors.forEach(c => {
+    const line = c.line;
+    const col = c.column;
+    const text = lines[line];
+    let newCol;
+
+    if (dx > 0) {
+      newCol = getWordBoundary(line, col, true);
+      if (newCol >= text.length) {
+        let nl = line + 1;
+        if (nl < lines.length) {
+          newCol = getWordBoundary(nl, 0, true);
+          c.line = nl;
+        } else {
+          newCol = text.length;
+          c.line = line;
+        }
+      }
+    } else {
+      newCol = getWordBoundary(line, col, false);
+      if (newCol === 0 && line > 0) {
+        let nl = line - 1;
+        newCol = lines[nl].length;
+        c.line = nl;
+      }
+    }
+
+    if (shift) {
+      c.selLine = c.line;
+      c.selCol = c.column;
+      c.line = c.line;
+      c.column = newCol;
+    } else {
+      c.line = c.line;
+      c.column = newCol;
+      c.selLine = c.line;
+      c.selCol = c.column;
+    }
+  });
+  normalize();
+}
 function insertChar(ch) {
   replaceSelectionWithText(ch);
   resizeCanvas();
