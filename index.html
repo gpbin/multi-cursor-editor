@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Cursor Text Editor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0b1021; color: #cbd5e1; padding: 24px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  h1 { font-size: 1.05rem; margin: 0; letter-spacing: -0.3px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 10px #22d3ee; }
+  .wrap { position: relative; width: 960px; max-width: 100vw; height: 560px; overflow: auto; border: 1px solid #334155; background: #020617; border-radius: 10px; outline: none; tab-size: 4; }
+  canvas { position: absolute; top: 0; left: 0; cursor: text; }
+  .status { margin-top: 8px; font-size: 0.85rem; color: #22d3ee; }
+  .hint { margin-top: 6px; font-size: 0.85rem; color: #94a3b8; line-height: 1.5; }
+  .hint b { color: #22d3ee; }
+  ::-webkit-scrollbar { height: 8px; width: 8px; }
+  ::-webkit-scrollbar-track { background: #020617; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #475569; }
+</style>
+</head>
+<body>
+<header><div class="dot"></div><h1>Multi-Cursor Text Editor</h1></header>
+<div class="wrap" id="wrap" tabindex="0"><canvas id="canvas"></canvas></div>
+<div class="status" id="status">0 kursor aktif</div>
+<div class="hint" id="hint">Klik di mana saja di dalam teks → kursor otomatis muncul pada <b>setiap baris</b> dari baris pertama sampai baris paling akhir.<br>Ketik, hapus (Backspace/Delete), Enter, panah kurir, Home/End bekerja di semua kursor sekaligus.</div>
+
+<script>
+const wrap = document.getElementById('wrap');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+
+const FONT = '17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
+const LINE_H = 25;
+const PAD_X = 12;
+const PAD_Y = 5;
+const CURSOR_W = 2;
+
+let charW = 9;
+let lines = [
+  'Selamat datang di editor multi-cursor.',
+  'Klik di mana saja di dalam teks ini,',
+  'maka kursor akan muncul secara otomatis',
+  'pada setiap baris dari baris pertama',
+  'sampai baris paling akhir.',
+  '',
+  'Coba ketik untuk menulis di semua kursor sekaligus.',
+  'Tekan Backspace, Delete, Enter, atau panah kurir.'
+];
+let cursors = [{ line: 0, column: 0 }];
+let scrollX = 0, scrollY = 0;
+let blinkOn = true;
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function measureFont() {
+  ctx.font = FONT;
+  charW = ctx.measureText('M').width || 8.5;
+}
+
+function resizeCanvas() {
+  measureFont();
+  let maxLen = 0;
+  lines.forEach(l => { if (l.length > maxLen) maxLen = l.length; });
+  const contentW = PAD_X * 2 + maxLen * charW + CURSOR_W + 12;
+  const contentH = PAD_Y * 2 + lines.length * LINE_H;
+  canvas.width = Math.max(contentW, wrap.clientWidth);
+  canvas.height = Math.max(contentH, wrap.clientHeight);
+}
+
+function normalize() {
+  cursors.forEach(c => {
+    c.line = clamp(c.line, 0, lines.length - 1);
+    c.column = clamp(c.column, 0, lines[c.line].length);
+  });
+  const seen = new Set();
+  const uniq = [];
+  cursors.forEach(c => {
+    const k = c.line + ',' + c.column;
+    if (!seen.has(k)) { seen.add(k); uniq.push(c); }
+  });
+  cursors = uniq.sort((a, b) => a.line - b.line || a.column - b.column);
+  statusEl.textContent = cursors.length + ' kursor aktif';
+}
+
+function ensureVisible() {
+  if (!cursors.length) return;
+  const c = cursors[0];
+  const cy = c.line * LINE_H + PAD_Y;
+  const ch = wrap.clientHeight;
+  if (cy < scrollY) scrollY = cy - PAD_Y;
+  else if (cy + LINE_H > scrollY + ch) scrollY = cy + LINE_H - ch + PAD_Y;
+
+  const cx = PAD_X + c.column * charW;
+  const cw = wrap.clientWidth;
+  if (cx < scrollX + PAD_X) scrollX = cx - PAD_X;
+  else if (cx + CURSOR_W > scrollX + cw - PAD_X) scrollX = cx + CURSOR_W - cw + PAD_X;
+
+  scrollX = clamp(scrollX, 0, Math.max(0, canvas.width - wrap.clientWidth));
+  scrollY = clamp(scrollY, 0, Math.max(0, canvas.height - wrap.clientHeight));
+}
+
+function draw() {
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = FONT;
+  ctx.textBaseline = 'top';
+  ctx.translate(-scrollX, -scrollY);
+
+  lines.forEach((line, i) => {
+    const y = i * LINE_H + PAD_Y;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(line, PAD_X, y);
+
+    ctx.fillStyle = blinkOn ? '#22d3ee' : '#38bdf8';
+    cursors.forEach(c => {
+      if (c.line !== i) return;
+      const x = PAD_X + c.column * charW;
+      ctx.fillRect(x, y, CURSOR_W, LINE_H);
+    });
+  });
+  ctx.restore();
+}
+
+function setMultiCursors(col) {
+  cursors = lines.map((line, i) => ({
+    line: i,
+    column: clamp(col, 0, line.length)
+  }));
+  normalize();
+  ensureVisible();
+  draw();
+}
+
+wrap.addEventListener('mousedown', (e) => {
+  wrap.focus();
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left + scrollX;
+  const my = e.clientY - rect.top + scrollY;
+  const line = Math.floor((my - PAD_Y) / LINE_H);
+  const col = Math.round((mx - PAD_X) / charW);
+  if (line >= 0 && line < lines.length && mx >= PAD_X) {
+    setMultiCursors(col);
+  }
+});
+
+wrap.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+
+  const key = e.key;
+
+  if (key.length === 1 && key >= ' ') {
+    insertChar(key);
+  } else switch (key) {
+    case 'Backspace': doBackspace(); break;
+    case 'Delete': doDelete(); break;
+    case 'Enter': doEnter(); break;
+    case 'ArrowLeft': moveCursor(-1, 0); break;
+    case 'ArrowRight': moveCursor(1, 0); break;
+    case 'ArrowUp': moveCursor(0, -1); break;
+    case 'ArrowDown': moveCursor(0, 1); break;
+    case 'Home': cursors.forEach(c => c.column = 0); break;
+    case 'End': cursors.forEach(c => c.column = lines[c.line].length); break;
+    default: return;
+  }
+  normalize();
+  resizeCanvas();
+  ensureVisible();
+  draw();
+});
+
+function insertChar(ch) {
+  const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
+  order.forEach(c => {
+    const line = lines[c.line];
+    lines[c.line] = line.slice(0, c.column) + ch + line.slice(c.column);
+    c.column += 1;
+  });
+}
+
+function doBackspace() {
+  const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
+  order.forEach(c => {
+    if (c.column > 0) {
+      const line = lines[c.line];
+      lines[c.line] = line.slice(0, c.column - 1) + line.slice(c.column);
+      c.column -= 1;
+    } else if (c.line > 0) {
+      const prev = lines[c.line - 1];
+      lines[c.line - 1] = prev + lines[c.line];
+      lines.splice(c.line, 1);
+      c.line -= 1;
+      c.column = prev.length;
+    }
+  });
+}
+
+function doDelete() {
+  const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
+  order.forEach(c => {
+    const line = lines[c.line];
+    if (c.column < line.length) {
+      lines[c.line] = line.slice(0, c.column) + line.slice(c.column + 1);
+    } else if (c.line < lines.length - 1) {
+      lines[c.line] = line + lines[c.line + 1];
+      lines.splice(c.line + 1, 1);
+    }
+  });
+}
+
+function doEnter() {
+  const order = [...cursors].sort((a, b) => a.line - b.line || a.column - b.column);
+  order.forEach(c => {
+    const col = clamp(c.column, 0, lines[c.line].length);
+    const line = lines[c.line];
+    lines[c.line] = line.slice(0, col);
+    lines.splice(c.line + 1, 0, line.slice(col));
+    c.line += 1;
+    c.column = 0;
+  });
+}
+
+function moveCursor(dx, dy) {
+  cursors.forEach(c => {
+    if (dy !== 0) {
+      c.line = clamp(c.line + dy, 0, lines.length - 1);
+      c.column = clamp(c.column, 0, lines[c.line].length);
+    } else {
+      c.column += dx;
+      if (c.column < 0 && c.line > 0) {
+        c.line -= 1;
+        c.column = lines[c.line].length;
+      } else if (c.column > lines[c.line].length && c.line < lines.length - 1) {
+        c.line += 1;
+        c.column = 0;
+      } else {
+        c.column = clamp(c.column, 0, lines[c.line].length);
+      }
+    }
+  });
+}
+
+setInterval(() => { blinkOn = !blinkOn; draw(); }, 500);
+
+resizeCanvas();
+draw();
+wrap.focus();
+</script>
+</body>
+</html>
