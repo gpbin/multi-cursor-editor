@@ -656,20 +656,20 @@ editorWrap.addEventListener('keydown', (e) => {
 
   // Ctrl/Cmd shortcuts (including Ctrl+Left/Right word navigation)
   if (e.ctrlKey || e.metaKey) {
-      const lowerKey = e.key.toLowerCase();
-      // Ctrl+Left/Right: move by word (text editor style)
-      if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
-      if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
-      if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
-      if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
-      if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
-      if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
-    }
+        const lowerKey = e.key.toLowerCase();
+        // Ctrl+Left/Right: move by word (text editor style)
+        if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
+        if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
+        if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
+        if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
+        if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
+        if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
+      }
 
-    // Only prevent default for Ctrl shortcuts; allow regular key events to propagate
-    // (don't call e.preventDefault() here for non-Ctrl keys)
+      // Only prevent default for Ctrl shortcuts; allow regular key events to propagate
+      // (don't call e.preventDefault() here for non-Ctrl keys)
 
-    const key = e.key;
+      const key = e.key;
 
     if (key.length === 1 && key >= ' ') {
       insertChar(key);
