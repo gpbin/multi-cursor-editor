@@ -6,74 +6,83 @@
 <title>Multi-Cursor Text Editor</title>
 <style>
   :root {
-    --bg: #ffffff;
-    --fg: #1e293b;
-    --muted: #64748b;
-    --accent: #3b82f6;
-    --accent-glow: rgba(59, 130, 246, 0.5);
-    --surface: #f1f5f9;
-    --surface-border: #cbd5e1;
-    --cursor: #3b82f6;
-    --selection: #bfdbfe;
-    --line-number-bg: #f8fafc;
-    --line-number-fg: #94a3b8;
-    --scrollbar-track: #f1f5f9;
-    --scrollbar-thumb: #cbd5e1;
-    --scrollbar-thumb-hover: #94a3b8;
-  }
-  [data-theme="dark"] {
-    --bg: #0f172a;
-    --fg: #f1f5f9;
-    --muted: #94a3b8;
-    --accent: #60a5fa;
-    --accent-glow: rgba(96, 165, 250, 0.4);
-    --surface: #1e293b;
-    --surface-border: #334155;
-    --cursor: #60a5fa;
-    --selection: #1e3a8a;
-    --line-number-bg: #1e293b;
-    --line-number-fg: #64748b;
-    --scrollbar-track: #0f172a;
-    --scrollbar-thumb: #334155;
-    --scrollbar-thumb-hover: #475569;
+    --bg-light: #ffffff;
+    --fg-light: #1e293b;
+    --muted-light: #64748b;
+    --accent-light: #3b82f6;
+    --surface-light: #f1f5f9;
+    --border-light: #cbd5e1;
+    --cursor-light: #3b82f6;
+    --selection-light: #bfdbfe;
+    --ln-bg-light: #f8fafc;
+    --ln-fg-light: #94a3b8;
+
+    --bg-dark: #0f172a;
+    --fg-dark: #f1f5f9;
+    --muted-dark: #94a3b8;
+    --accent-dark: #60a5fa;
+    --surface-dark: #1e293b;
+    --border-dark: #334155;
+    --cursor-dark: #60a5fa;
+    --selection-dark: #1e3a8a;
+    --ln-bg-dark: #1e293b;
+    --ln-fg-dark: #64748b;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
     font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg);
-    color: var(--fg);
+    background: var(--bg-light);
+    color: var(--fg-light);
     display: flex;
     flex-direction: column;
     overflow: hidden;
     transition: background 0.2s, color 0.2s;
+  }
+  [data-theme="dark"] {
+    background: var(--bg-dark);
+    color: var(--fg-dark);
   }
   header {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 10px 16px;
-    border-bottom: 1px solid var(--surface-border);
-    background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+    background: var(--surface-light);
     flex-shrink: 0;
-    color: var(--fg);
+    color: var(--fg-light);
   }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
+  [data-theme="dark"] header {
+    border-color: var(--border-dark);
+    background: var(--surface-dark);
+    color: var(--fg-dark);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-light); box-shadow: 0 0 10px rgba(59,130,246,0.5); }
+  [data-theme="dark"] .dot { background: var(--accent-dark); box-shadow: 0 0 10px rgba(96,165,250,0.4); }
   h1 { font-size: 1rem; margin: 0; letter-spacing: -0.3px; font-weight: 600; }
   .toolbar { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   button {
-    background: var(--surface-border);
-    color: var(--fg);
-    border: 1px solid var(--surface-border);
+    background: var(--border-light);
+    color: var(--fg-light);
+    border: 1px solid var(--border-light);
     border-radius: 6px;
     padding: 6px 12px;
     font-size: 0.85rem;
     cursor: pointer;
     transition: all 0.15s;
   }
-  button:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button.secondary { background: transparent; color: var(--muted); }
-  button.secondary:hover { background: var(--surface); color: var(--fg); border-color: var(--surface-border); }
+  [data-theme="dark"] button {
+    background: var(--border-dark);
+    color: var(--fg-dark);
+    border-color: var(--border-dark);
+  }
+  button:hover { background: var(--accent-light); color: #fff; border-color: var(--accent-light); }
+  [data-theme="dark"] button:hover { background: var(--accent-dark); color: #fff; border-color: var(--accent-dark); }
+  button.secondary { background: transparent; color: var(--muted-light); border-color: transparent; }
+  [data-theme="dark"] button.secondary { color: var(--muted-dark); }
+  button.secondary:hover { background: var(--surface-light); color: var(--fg-light); border-color: var(--border-light); }
+  [data-theme="dark"] button.secondary:hover { background: var(--surface-dark); color: var(--fg-dark); border-color: var(--border-dark); }
   .editor-wrap {
     position: relative;
     flex: 1 1 auto;
@@ -83,21 +92,27 @@
   .gutter {
     display: flex;
     flex-direction: column;
-    padding-top: 5px;
-    padding-right: 8px;
-    background: var(--line-number-bg);
-    color: var(--line-number-fg);
+    padding-top: 3px;
+    padding-right: 6px;
+    background: var(--ln-bg-light);
+    color: var(--ln-fg-light);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 16px;
+    font-size: 14px;
     line-height: 24px;
     text-align: right;
     user-select: none;
     flex-shrink: 0;
-    border-right: 1px solid var(--surface-border);
-    min-width: 44px;
+    border-right: 1px solid var(--border-light);
+    min-width: 32px;
+  }
+  [data-theme="dark"] .gutter {
+    background: var(--ln-bg-dark);
+    color: var(--ln-fg-dark);
+    border-color: var(--border-dark);
   }
   .gutter-line { height: 24px; }
-  .gutter-line.active { font-weight: 700; color: var(--accent); }
+  .gutter-line.active { font-weight: 700; color: var(--accent-light); }
+  [data-theme="dark"] .gutter-line.active { color: var(--accent-dark); }
   .canvas-wrap {
     flex: 1 1 auto;
     position: relative;
@@ -111,32 +126,41 @@
     cursor: text;
     display: block;
   }
-  .selection-layer {
-    position: absolute;
-    top: 0; left: 0;
-    pointer-events: none;
-  }
   .status {
     padding: 6px 16px;
     font-size: 0.85rem;
-    color: var(--muted);
-    border-top: 1px solid var(--surface-border);
-    background: var(--surface);
+    color: var(--muted-light);
+    border-top: 1px solid var(--border-light);
+    background: var(--surface-light);
     flex-shrink: 0;
+  }
+  [data-theme="dark"] .status {
+    color: var(--muted-dark);
+    border-color: var(--border-dark);
+    background: var(--surface-dark);
   }
   .hint {
     padding: 4px 16px;
     font-size: 0.8rem;
-    color: var(--muted);
-    border-top: 1px solid var(--surface-border);
-    background: var(--surface);
+    color: var(--muted-light);
+    border-top: 1px solid var(--border-light);
+    background: var(--surface-light);
     flex-shrink: 0;
   }
+  [data-theme="dark"] .hint {
+    color: var(--muted-dark);
+    border-color: var(--border-dark);
+    background: var(--surface-dark);
+  }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
-  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; border: 2px solid var(--scrollbar-track); }
-  ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
-  ::selection { background: var(--selection); }
+  ::-webkit-scrollbar-track { background: var(--bg-light); }
+  [data-theme="dark"] ::-webkit-scrollbar-track { background: var(--bg-dark); }
+  ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 4px; border: 2px solid var(--bg-light); }
+  [data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--border-dark); border-color: var(--bg-dark); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted-light); }
+  [data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: var(--muted-dark); }
+  ::selection { background: var(--accent-light); }
+  [data-theme="dark"] ::selection { background: var(--accent-dark); }
 </style>
 </head>
 <body>
@@ -151,7 +175,6 @@
 <div class="editor-wrap" id="editorWrap" tabindex="0">
   <div class="gutter" id="gutter"></div>
   <div class="canvas-wrap" id="canvasWrap">
-    <div class="selection-layer" id="selLayer"></div>
     <canvas id="canvas"></canvas>
   </div>
 </div>
@@ -164,17 +187,16 @@ const canvasWrap = document.getElementById('canvasWrap');
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const gutter = document.getElementById('gutter');
-const selLayer = document.getElementById('selLayer');
 const statusEl = document.getElementById('status');
 const themeBtn = document.getElementById('themeBtn');
 const exportBtn = document.getElementById('exportBtn');
 
 const FONT = '16px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
 const LINE_H = 24;
-const PAD_X = 10;      // text padding from gutter
+const PAD_X = 8;        // jarak antar panel nomor baris dan teks
 const PAD_Y = 3;
 const CURSOR_W = 2;
-const GUTTER_W = 44;
+const GUTTER_W = 32;    // lebar panel nomor baris
 
 let charW = 9;
 let lines = [
@@ -193,6 +215,30 @@ let cursors = [{ line: 0, column: 0, selLine: 0, selCol: 0 }];
 let scrollX = 0, scrollY = 0;
 let blinkOn = true;
 let theme = localStorage.getItem('mce-theme') || 'light';
+
+// Palette dengan nilai warna nyata (canvas tidak paham CSS var())
+const THEMES = {
+  light: {
+    fg: '#1e293b',
+    cursor: '#3b82f6',
+    selection: '#bfdbfe',
+    lineNumberBg: '#f8fafc',
+    lineNumberFg: '#94a3b8',
+    surface: '#f1f5f9',
+    surfaceBorder: '#cbd5e1',
+    muted: '#64748b',
+  },
+  dark: {
+    fg: '#f1f5f9',
+    cursor: '#60a5fa',
+    selection: '#1e3a8a',
+    lineNumberBg: '#1e293b',
+    lineNumberFg: '#64748b',
+    surface: '#1e293b',
+    surfaceBorder: '#334155',
+    muted: '#94a3b8',
+  }
+};
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -223,8 +269,6 @@ function resizeCanvas() {
   lines.forEach(l => { if (l.length > maxLen) maxLen = l.length; });
   const contentW = GUTTER_W + PAD_X + maxLen * charW + CURSOR_W + 12;
   const contentH = PAD_Y * 2 + lines.length * LINE_H;
-  canvasWrap.style.width = (canvasWrap.clientWidth) + 'px';
-  canvasWrap.style.height = (canvasWrap.clientHeight) + 'px';
   canvas.width = Math.max(contentW, canvasWrap.clientWidth);
   canvas.height = Math.max(contentH, canvasWrap.clientHeight);
   drawGutter();
@@ -232,8 +276,6 @@ function resizeCanvas() {
 }
 
 // ---------- Selection / cursor helpers ----------
-function posKey(line, col) { return line + ',' + col; }
-
 function normalize() {
   cursors.forEach(c => {
     c.line = clamp(c.line, 0, lines.length - 1);
@@ -241,7 +283,6 @@ function normalize() {
     c.selLine = clamp(c.selLine, 0, lines.length - 1);
     c.selCol = clamp(c.selCol, 0, lines[c.selLine].length);
   });
-  // dedupe identical (line,col)
   const seen = new Set();
   const uniq = [];
   cursors.forEach(c => {
@@ -252,7 +293,6 @@ function normalize() {
   statusEl.textContent = cursors.length + ' kursor aktif';
 }
 
-// Get selection range for a cursor (start, end)
 function selectionRange(c) {
   const a = { line: c.line, col: c.column };
   const b = { line: c.selLine, col: c.selCol };
@@ -267,7 +307,6 @@ function hasSelection(c) {
 }
 
 function getSelectionText() {
-  // collect text from all cursors' selections, ordered
   const parts = [];
   cursors.forEach(c => {
     if (!hasSelection(c)) return;
@@ -289,11 +328,6 @@ function clearSelection(c) {
   c.selCol = c.column;
 }
 
-function setSelection(c, line, col) {
-  c.selLine = line;
-  c.selCol = col;
-}
-
 function selectAll() {
   cursors.forEach(c => {
     c.line = lines.length - 1;
@@ -305,41 +339,19 @@ function selectAll() {
 }
 
 // ---------- Drawing ----------
-function drawRectSelection() {
-  selLayer.innerHTML = '';
-  cursors.forEach(c => {
-    if (!hasSelection(c)) return;
-    const r = selectionRange(c);
-    // draw each line of selection
-    for (let i = r.start.line; i <= r.end.line; i++) {
-      let startCol = (i === r.start.line) ? r.start.col : 0;
-      let endCol = (i === r.end.line) ? r.end.col : lines[i].length;
-      if (startCol === endCol) continue;
-      const div = document.createElement('div');
-      div.className = 'sel';
-      div.style.position = 'absolute';
-      div.style.top = (i * LINE_H + PAD_Y) + 'px';
-      div.style.height = LINE_H + 'px';
-      div.style.left = (GUTTER_W + PAD_X + startCol * charW) + 'px';
-      div.style.width = Math.max(1, (endCol - startCol) * charW) + 'px';
-      div.style.background = 'var(--selection)';
-      selLayer.appendChild(div);
-    }
-  });
-}
-
 function draw() {
+  const t = THEMES[theme];
   ctx.save();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.font = FONT;
   ctx.textBaseline = 'top';
   ctx.translate(-scrollX, -scrollY);
 
-  // draw selections first (below text)
+  // draw selections (below text)
   cursors.forEach(c => {
     if (!hasSelection(c)) return;
     const r = selectionRange(c);
-    ctx.fillStyle = 'var(--selection)';
+    ctx.fillStyle = t.selection;
     for (let i = r.start.line; i <= r.end.line; i++) {
       let startCol = (i === r.start.line) ? r.start.col : 0;
       let endCol = (i === r.end.line) ? r.end.col : lines[i].length;
@@ -354,13 +366,11 @@ function draw() {
   // draw text
   lines.forEach((line, i) => {
     const y = i * LINE_H + PAD_Y;
-    ctx.fillStyle = 'var(--fg)';
+    ctx.fillStyle = t.fg;
     ctx.fillText(line, GUTTER_W + PAD_X, y);
 
     // draw cursors
-    ctx.fillStyle = blinkOn ? 'var(--cursor)' : 'rgba(0,0,0,0)';
-    // for light theme transparent cursor use a fallback
-    ctx.fillStyle = blinkOn ? 'var(--cursor)' : 'transparent';
+    ctx.fillStyle = blinkOn ? t.cursor : 'transparent';
     cursors.forEach(cc => {
       if (cc.line !== i) return;
       const x = GUTTER_W + PAD_X + cc.column * charW;
@@ -417,7 +427,6 @@ function setMultiCursors(col) {
 
 // ---------- Text mutation with selection support ----------
 function replaceSelectionWithText(text) {
-  // Process cursors bottom-to-top so line indices remain valid
   const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
   order.forEach(c => {
     if (hasSelection(c)) {
@@ -498,7 +507,6 @@ function doEnter() {
   const order = [...cursors].sort((a, b) => a.line - b.line || a.column - b.column);
   order.forEach(c => {
     if (deleteSelection(c)) {
-      // after deleting selection, cursor already positioned; split there
       const col = clamp(c.column, 0, lines[c.line].length);
       const line = lines[c.line];
       lines[c.line] = line.slice(0, col);
@@ -559,7 +567,6 @@ canvasWrap.addEventListener('mousedown', (e) => {
   if (!e.shiftKey) {
     setMultiCursors(col);
   } else {
-    // extend selection on existing cursors
     cursors.forEach(c => {
       c.selLine = line;
       c.selCol = clamp(col, 0, lines[line].length);
@@ -621,7 +628,7 @@ canvasWrap.addEventListener('keydown', (e) => {
     case 'ArrowRight': moveCursor(1, 0, e.shiftKey); break;
     case 'ArrowUp': moveCursor(0, -1, e.shiftKey); break;
     case 'ArrowDown': moveCursor(0, 1, e.shiftKey); break;
-    case 'Home': cursors.forEach(c => { if (e.shiftKey) { c.selColumn = 0; c.selLine = c.line; } c.column = 0; if (!e.shiftKey) c.selCol = c.column; }); break;
+    case 'Home': cursors.forEach(c => { if (e.shiftKey) { c.selCol = 0; c.selLine = c.line; } c.column = 0; if (!e.shiftKey) c.selCol = c.column; }); break;
     case 'End': cursors.forEach(c => { c.column = lines[c.line].length; if (!e.shiftKey) c.selCol = c.column; }); break;
     case 'PageUp': moveCursor(0, -10, e.shiftKey); break;
     case 'PageDown': moveCursor(0, 10, e.shiftKey); break;
@@ -635,7 +642,6 @@ canvasWrap.addEventListener('keydown', (e) => {
 });
 
 function doDeleteOnSelection() {
-  // cut: delete selections across all cursors
   const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
   order.forEach(c => { deleteSelection(c); });
   normalize();
