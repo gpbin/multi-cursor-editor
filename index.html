@@ -531,23 +531,71 @@ function insertChar(ch) {
 }
 
 // ---------- Movement ----------
-function moveCursor(dx, dy, shift) {
+function getWordBoundary(line, col, forward) {
+  const text = lines[line];
+  if (forward) {
+    // Find end of word forward: skip non-space chars, then skip spaces
+    let i = col;
+    while (i < text.length && text[i] !== ' ') i++;
+    // Skip spaces to find start of next word
+    while (i < text.length && text[i] === ' ') i++;
+    // Skip non-space chars (the word itself)
+    while (i < text.length && text[i] !== ' ') i++;
+    return i;
+  } else {
+    // Find start of word backward: skip non-space chars backward
+    let i = col;
+    while (i > 0 && text[i - 1] !== ' ') i--;
+    // Skip spaces backward
+    while (i > 0 && text[i - 1] === ' ') i--;
+    // Skip non-space chars backward (the word itself)
+    while (i > 0 && text[i - 1] !== ' ') i--;
+    return i;
+  }
+}
+
+function moveCursorByWord(dx, shift) {
+  // dx: 1 for right, -1 for left
   cursors.forEach(c => {
-    const anchorLine = shift ? c.selLine : c.line;
-    const anchorCol = shift ? c.selCol : c.column;
-    if (dy !== 0) {
-      let nl = clamp(anchorLine + dy, 0, lines.length - 1);
-      let nc = clamp(anchorCol, 0, lines[nl].length);
-      if (shift) { c.selLine = nl; c.selCol = nc; c.line = nl; c.column = nc; }
-      else { c.line = nl; c.column = nc; c.selLine = nl; c.selCol = nc; }
+    const line = c.line;
+    const col = c.column;
+    const text = lines[line];
+    let newCol;
+
+    if (dx > 0) { // moving right
+      newCol = getWordBoundary(line, col, true);
+      // If we're at the end of the line or at a space, move to next word
+      if (newCol >= text.length) {
+        // Try moving to next line
+        let nl = line + 1;
+        if (nl < lines.length) {
+          newCol = getWordBoundary(nl, 0, true);
+          c.line = nl;
+        } else {
+          newCol = text.length;
+          c.line = line;
+        }
+      }
+    } else { // moving left
+      newCol = getWordBoundary(line, col, false);
+      if (newCol === 0 && line > 0) {
+        // Move to end of word in previous line
+        let nl = line - 1;
+        newCol = lines[nl].length;
+        c.line = nl;
+      }
+    }
+
+    if (shift) {
+      c.selLine = c.line;
+      c.selCol = c.column;
+      c.line = c.line; // keep current line
+      c.column = newCol;
     } else {
-      let nc = anchorCol + dx;
-      let nl = anchorLine;
-      if (nc < 0 && nl > 0) { nl -= 1; nc = lines[nl].length; }
-      else if (nc > lines[nl].length && nl < lines.length - 1) { nl += 1; nc = 0; }
-      nc = clamp(nc, 0, lines[nl].length);
-      if (shift) { c.selLine = nl; c.selCol = nc; c.line = nl; c.column = nc; }
-      else { c.line = nl; c.column = nc; c.selLine = nl; c.selCol = nc; }
+      c.line = c.line;
+      c.column = newCol;
+      c.selLine = c.line;
+      c.selCol = c.column;
     }
   });
   normalize();
@@ -602,16 +650,20 @@ canvasWrap.addEventListener('mousemove', (e) => {
   }
 });
 
-canvasWrap.addEventListener('keydown', (e) => {
+// sehingga semua shortcut keyboard (Ctrl+A, panah, mengetik) tidak akan jalan.
+editorWrap.addEventListener('keydown', (e) => {
   if (e.key === 'Meta' || e.key === 'Alt' || e.key === 'AltGraph') return;
 
-  // Ctrl/Cmd shortcuts
+  // Ctrl/Cmd shortcuts (including Ctrl+Left/Right word navigation)
   if (e.ctrlKey || e.metaKey) {
-    const key = e.key.toLowerCase();
-    if (key === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
-    if (key === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
-    if (key === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
-    if (key === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
+    const lowerKey = e.key.toLowerCase();
+    // Ctrl+Left/Right: move by word (text editor style)
+    if (lowerKey === 'arrowleft' || lowerKey === 'left') { e.preventDefault(); moveCursorByWord(-1, false); return; }
+    if (lowerKey === 'arrowright' || lowerKey === 'right') { e.preventDefault(); moveCursorByWord(1, false); return; }
+    if (lowerKey === 'a') { e.preventDefault(); selectAll(); ensureVisible(); drawGutter(); draw(); return; }
+    if (lowerKey === 'c') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); return; }
+    if (lowerKey === 'v') { e.preventDefault(); navigator.clipboard.readText().then(t => { if (t !== undefined) replaceSelectionWithText(t); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); }); return; }
+    if (lowerKey === 'x') { e.preventDefault(); navigator.clipboard.writeText(getSelectionText()); doDeleteOnSelection(); normalize(); resizeCanvas(); ensureVisible(); drawGutter(); draw(); return; }
   }
 
   e.preventDefault();
@@ -639,7 +691,7 @@ canvasWrap.addEventListener('keydown', (e) => {
   ensureVisible();
   drawGutter();
   draw();
-});
+}););
 
 function doDeleteOnSelection() {
   const order = [...cursors].sort((a, b) => b.line - a.line || b.column - a.column);
